@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>One Piece: Grand Sea Battle</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --p1: #e74c3c; --p2: #3498db; --neon: #f1c40f; --win-green: #2ecc71; }
+        * { font-family: 'Fredoka', sans-serif; box-sizing: border-box; font-variant: small-caps; -webkit-tap-highlight-color: transparent; }
+        
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #000; color: white; }
+        #bg-layer { position: fixed; inset: 0; background-image: url('title_bg.jpg'); background-size: cover; background-position: center; z-index: 1; opacity: 0.6; }
+        
+        .screen { position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); padding: 20px; }
+        #select-screen, #study-screen, #game-container, #win-screen { display: none; }
+
+        #mute-btn { position: fixed; top: 20px; right: 20px; z-index: 1000; background: white; border: none; border-radius: 50%; width: 50px; height: 50px; cursor: pointer; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 #ccc; }
+
+        /* MEGA CHARACTER SELECTION */
+        .char-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; width: 95%; max-width: 1600px; }
+        .char-card { background: white; border: 12px solid #fff; border-radius: 40px; cursor: pointer; color: black; padding: 20px; transition: 0.3s; text-align: center; }
+        .char-card img { width: 100%; height: 350px; object-fit: contain; }
+        .p1-sel { border-color: var(--p1) !important; transform: scale(1.05); box-shadow: 0 0 50px var(--p1); }
+        .p2-sel { border-color: var(--p2) !important; transform: scale(1.05); box-shadow: 0 0 50px var(--p2); }
+
+        .arena-layout { display: grid; grid-template-columns: 1fr 1fr; width: 100vw; height: 100vh; }
+        .char-sprite { height: 45vh; width: auto; object-fit: contain; transition: 0.5s; }
+        .hp-bar { width: 85%; height: 35px; background: #333; border: 4px solid #fff; border-radius: 20px; overflow: hidden; position: relative; }
+        .hp-fill { width: 100%; height: 100%; background: var(--win-green); transition: 0.3s; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 90%; }
+        .btn-opt { border: 6px solid #fff; border-radius: 25px; background: #fff; cursor: pointer; padding: 5px; }
+        .btn-opt img { width: 100%; height: 140px; object-fit: contain; }
+        
+        .frozen { pointer-events: none; filter: grayscale(1) blur(8px); opacity: 0.4; transition: 0.3s; }
+        .countdown { font-size: 12rem; color: var(--neon); text-shadow: 10px 10px 0 #000; z-index: 1001; }
+        .main-btn { padding: 25px 60px; font-size: 4rem; border-radius: 80px; background: var(--neon); border: none; cursor: pointer; font-weight: bold; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); color: black; }
+
+        @keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+
+        #win-screen { background: radial-gradient(circle, #f1c40f, #e67e22); z-index: 2000; }
+        .win-img { height: 70vh; filter: drop-shadow(0 0 30px white); animation: win-bounce 1s infinite alternate; }
+        @keyframes win-bounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-30px) scale(1.05); } }
+    </style>
+</head>
+<body>
+
+    <button id="mute-btn" onclick="toggleMute()">🔊</button>
+    <div id="bg-layer"></div>
+
+    <div id="title-screen" class="screen">
+        <h1 style="font-size: 8rem; color: var(--neon); text-shadow: 8px 8px 0 #000;">GRAND LINE</h1>
+        <button class="main-btn" onclick="showStudy()">BATTLE!</button>
+    </div>
+
+    <div id="study-screen" class="screen">
+        <h2 style="color:var(--neon); font-size: 3rem;">STUDY THE GIFS</h2>
+        <div id="study-timer" style="font-size: 4rem; color: #fff;">5</div>
+        <div id="study-content" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:15px; width:90%;"></div>
+    </div>
+
+    <div id="select-screen" class="screen">
+        <h2 id="select-instruction" style="color:var(--neon); font-size: 4rem; margin-bottom: 20px;">PLAYER 1: SELECT</h2>
+        <div class="char-grid" id="char-grid"></div>
+        <button id="start-battle-btn" class="main-btn" style="display:none; margin-top:30px; background:var(--win-green);" onclick="startBattleSequence()">FIGHT!</button>
+    </div>
+
+    <div id="game-container" class="screen" style="background:none; padding:0;">
+        <div id="countdown-overlay" class="screen" style="background:rgba(0,0,0,0.9); z-index:1000; display:none;">
+            <div id="count-text" class="countdown">3</div>
+        </div>
+        <div class="arena-layout">
+            <div id="p1-side" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+                <img id="p1-img" class="char-sprite">
+                <div class="hp-bar"><div id="p1-hp" class="hp-fill"></div></div>
+                <div id="p1-opts" class="options-grid"></div>
+            </div>
+            <div id="p2-side" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+                <img id="p2-img" class="char-sprite">
+                <div class="hp-bar"><div id="p2-hp" class="hp-fill"></div></div>
+                <div id="p2-opts" class="options-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="win-screen" class="screen">
+        <h1 id="win-text" style="font-size: 5rem; text-shadow: 4px 4px 0 #000;">PLAYER 1 WINS!</h1>
+        <img id="winner-big-img" class="win-img">
+        <button class="main-btn" onclick="rematch()" style="margin-top:20px;">REMATCH</button>
+    </div>
+
+    <script>
+        const characters = [
+            {name: "Luffy", file: "luffy.gif", snd: "luffy.mp3"}, 
+            {name: "Zoro", file: "zoro.gif", snd: "zoro.mp3"},
+            {name: "Sanji", file: "sanji.gif", snd: "sanji.mp3"}, 
+            {name: "Nami", file: "nami.gif", snd: "nami.mp3"},
+            {name: "Chopper", file: "chopper.gif", snd: "chopper.mp3"}
+        ];
+
+        // VOCABS CHANGED TO .GIF
+        const questionBank = [
+            {word: "garlic", img: "garlic.gif"}, 
+            {word: "extract", img: "extract.gif"}, 
+            {word: "pepper", img: "pepper.gif"}, 
+            {word: "salt", img: "salt.gif"}, 
+            {word: "carrot", img: "carrot.gif"}, 
+            {word: "frog", img: "frog.gif"}, 
+            {word: "potato", img: "potato.gif"}
+        ];
+
+        let p1CharIdx = null, p2CharIdx = null;
+        let currentWord, h1=6, h2=6;
+        let audioRepeatInterval = null;
+        const bgMusic = new Audio('bg_music.mp3');
+        bgMusic.loop = true;
+
+        let isMuted = localStorage.getItem('pirateGameMuted') === 'true';
+        bgMusic.muted = isMuted;
+
+        window.addEventListener('load', () => { 
+            updateMuteButtonUI();
+            if(!isMuted) bgMusic.play().catch(()=>{}); 
+        });
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            bgMusic.muted = isMuted;
+            localStorage.setItem('pirateGameMuted', isMuted);
+            updateMuteButtonUI();
+            if(!isMuted) bgMusic.play().catch(()=>{});
+        }
+
+        function updateMuteButtonUI() {
+            document.getElementById('mute-btn').innerText = isMuted ? "🔇" : "🔊";
+        }
+
+        function speakFemale(text) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.pitch = 1.4;
+            msg.rate = 1.0;
+            window.speechSynthesis.speak(msg);
+        }
+
+        function startRepeatingVoice(word) {
+            stopRepeatingVoice();
+            speakFemale(word);
+            audioRepeatInterval = setInterval(() => { speakFemale(word); }, 3000); 
+        }
+
+        function stopRepeatingVoice() {
+            if(audioRepeatInterval) clearInterval(audioRepeatInterval);
+            window.speechSynthesis.cancel();
+        }
+
+        function playSound(file) { const s = new Audio(file); s.play().catch(e=>{}); }
+
+        function showStudy() {
+            if(!isMuted) bgMusic.play().catch(()=>{});
+            document.getElementById('title-screen').style.display='none';
+            document.getElementById('study-screen').style.display='flex';
+            document.getElementById('study-content').innerHTML = questionBank.map(q => 
+                `<div style="background:white; color:black; padding:10px; border-radius:20px; border:5px solid var(--neon); text-align:center;">
+                    <img src="${q.img}" style="width:100%; height:120px; object-fit:contain;"><br><b>${q.word}</b>
+                </div>`).join('');
+            
+            let timeLeft = 5;
+            const timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('study-timer').innerText = timeLeft;
+                if(timeLeft <= 0) { clearInterval(timer); goToSelection(); }
+            }, 1000);
+        }
+
+        function goToSelection() {
+            document.getElementById('study-screen').style.display='none';
+            document.getElementById('select-screen').style.display='flex';
+            renderChars();
+        }
+
+        function renderChars() {
+            const grid = document.getElementById('char-grid');
+            grid.innerHTML = characters.map((c, i) => {
+                let cls = "";
+                if(p1CharIdx === i) cls = "p1-sel";
+                if(p2CharIdx === i) cls = "p2-sel";
+                return `<div class="char-card ${cls}" onclick="pick(${i})">
+                            <img src="${c.file}">
+                            <div style="font-size:2rem; font-weight:bold; margin-top:10px;">${c.name}</div>
+                        </div>`;
+            }).join('');
+        }
+
+        function pick(idx) {
+            if (p1CharIdx === null) {
+                p1CharIdx = idx;
+                playSound(characters[idx].snd);
+                document.getElementById('select-instruction').innerText = "PLAYER 2: SELECT";
+                renderChars();
+            } else if (p2CharIdx === null && idx !== p1CharIdx) {
+                p2CharIdx = idx;
+                playSound(characters[idx].snd);
+                renderChars();
+                setTimeout(() => { 
+                    playSound('fight_appear.mp3');
+                    document.getElementById('start-battle-btn').style.display = 'block'; 
+                }, 400);
+            }
+        }
+
+        function startBattleSequence() {
+            document.getElementById('select-screen').style.display='none';
+            document.getElementById('game-container').style.display='flex';
+            document.getElementById('p1-img').src = characters[p1CharIdx].file;
+            document.getElementById('p2-img').src = characters[p2CharIdx].file;
+            
+            const overlay = document.getElementById('countdown-overlay');
+            overlay.style.display = 'flex';
+            playSound('fight_sound.mp3');
+
+            let count = 3;
+            const cd = setInterval(() => {
+                count--;
+                document.getElementById('count-text').innerText = count > 0 ? count : "FIGHT!";
+                if(count < 0) {
+                    clearInterval(cd);
+                    overlay.style.display = 'none';
+                    nextRound();
+                }
+            }, 1000);
+        }
+
+        function nextRound() {
+            const target = questionBank[Math.floor(Math.random() * questionBank.length)];
+            currentWord = target.word;
+            setTimeout(() => startRepeatingVoice(currentWord), 300);
+
+            let opts = [target, ...questionBank.filter(q => q !== target).sort(() => 0.5-Math.random()).slice(0,3)].sort(() => 0.5-Math.random());
+            [1, 2].forEach(p => {
+                const b = document.getElementById(`p${p}-opts`);
+                b.innerHTML = opts.map(o => `<button class="btn-opt" onclick="check(${p},this,'${o.word}')"><img src="${o.img}"></button>`).join('');
+            });
+        }
+
+        function check(p, el, choice) {
+            playSound('click_sound.mp3');
+            if(choice === currentWord) {
+                stopRepeatingVoice();
+                el.style.background = "var(--win-green)";
+                setTimeout(() => { doHit(p===1?2:1); nextRound(); }, 400);
+            } else {
+                const side = document.getElementById(`p${p}-side`);
+                side.classList.add('frozen');
+                setTimeout(() => { side.classList.remove('frozen'); }, 1500);
+            }
+        }
+
+        function doHit(target) {
+            if(target===1) h1--; else h2--;
+            document.getElementById(`p${target}-hp`).style.width = (target===1 ? (h1/6)*100 : (h2/6)*100) + "%";
+            const img = document.getElementById(`p${target}-img`);
+            img.style.filter = "brightness(5) invert(1)";
+            setTimeout(() => img.style.filter="none", 200);
+            
+            if(h1 <= 0 || h2 <= 0) {
+                stopRepeatingVoice();
+                bgMusic.pause();
+                playSound('win_sound.mp3');
+                showWinner(h1 <= 0 ? 2 : 1);
+            }
+        }
+
+        function showWinner(playerNum) {
+            document.getElementById('game-container').style.display = 'none';
+            const winScreen = document.getElementById('win-screen');
+            winScreen.style.display = 'flex';
+            const winnerIdx = (playerNum === 1) ? p1CharIdx : p2CharIdx;
+            document.getElementById('win-text').innerText = "PLAYER " + playerNum + " IS THE PIRATE KING!";
+            document.getElementById('winner-big-img').src = characters[winnerIdx].file;
+        }
+
+        function rematch() {
+            location.reload();
+        }
+    </script>
+</body>
+</html>
